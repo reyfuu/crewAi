@@ -60,3 +60,18 @@ cd frontend && npm run build    # -> frontend/dist
 ## Catatan
 - Provider Claude (`cc/`) di 9router butuh re-auth OAuth di dashboard-nya; kalau expired, pakai gemini/chatgpt.
 - Integrasi data bisnis nyata (pipeline/finance) ke board = seam di `board_aipreneur.py::build_inputs()` (belum tersambung).
+
+## Deploy ke server (Docker Compose)
+
+Butuh Docker + Docker Compose di server. Sudah termasuk MariaDB.
+
+```bash
+git clone https://github.com/reyfuu/crewAi.git && cd crewAi
+cp .env.example .env         # isi API_KEY_9ROUTER, NINEROUTER_BASE_URL, DB_PASSWORD
+docker compose up -d --build # app di :8000 + MariaDB
+```
+
+Penting soal LLM: 9router harus bisa diakses dari container. `localhost` tidak
+akan kena. Set `NINEROUTER_BASE_URL` ke 9router yang reachable dari server
+(mis. `http://host.docker.internal:20128/v1` bila 9router jalan di host yang sama,
+atau domain/IP). Tanpa ini dashboard tetap tampil tapi job LLM akan error.

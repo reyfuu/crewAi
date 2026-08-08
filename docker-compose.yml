@@ -1,0 +1,41 @@
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-crew_ai}
+      MARIADB_USER: ${DB_USER:-crew}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-crewpass}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # LLM (9router) — WAJIB reachable dari container. localhost TIDAK bisa;
+      # arahkan ke 9router yang bisa diakses server (host.docker.internal / domain / IP).
+      API_KEY_9ROUTER: ${API_KEY_9ROUTER}
+      NINEROUTER_BASE_URL: ${NINEROUTER_BASE_URL:-http://host.docker.internal:20128/v1}
+      CONTENT_MODEL: ${CONTENT_MODEL:-openai/ag/gemini-3.6-flash-high}
+      # DB -> service 'db' (TCP; DB_SOCKET dikosongkan supaya pakai host/port)
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-crew_ai}
+      DB_USER: ${DB_USER:-crew}
+      DB_PASSWORD: ${DB_PASSWORD:-crewpass}
+      DB_SOCKET: ""
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  dbdata:

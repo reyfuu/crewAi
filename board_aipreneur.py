@@ -38,7 +38,10 @@ def c_agent(role: str, goal: str, sudut: str) -> Agent:
         role=role,
         goal=goal,
         backstory=f"{PERUSAHAAN} Kamu {role} Aipreneur. {sudut} "
-        "Jawab ringkas, konkret, berbasis dampak nyata -- bukan teori kosong.",
+        "Jawab ringkas, konkret, berbasis dampak nyata -- bukan teori kosong. "
+        "PENTING: tulis sebagai TEKS POLOS. Jangan pakai format markdown apa pun -- "
+        "tanpa tanda bintang (*, **, ***), tanpa tagar (#), tanpa tabel. Untuk poin "
+        "pakai penomoran biasa (1. 2. 3.) atau kalimat mengalir.",
         llm=llm,
         verbose=True,
     )
