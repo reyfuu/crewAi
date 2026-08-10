@@ -13,6 +13,7 @@ import json
 from llm_config import make_llm
 
 import board_aipreneur as board
+import content_qa
 
 # Nama ramah -> model 9router (prefix openai/ untuk provider OpenAI-compatible).
 MODELS = {
@@ -25,8 +26,6 @@ MODELS = {
 
 def _apply_model(mod, model: str | None) -> None:
     # Bangun ulang LLM untuk model terpilih dan pasang ke tiap agent crew.
-    # (Mutasi mod.llm.model tidak cukup: agent memegang objek LLM lama, dan
-    #  CrewAI parse provider hanya saat konstruksi.)
     if not model or model not in MODELS:
         return
     llm = make_llm(model=MODELS[model])
@@ -36,11 +35,14 @@ def _apply_model(mod, model: str | None) -> None:
 
 def _board(q: str, model: str | None = None) -> str:
     _apply_model(board, model)
-    # Simpan output tiap C-level (dari tasks_output) sebagai JSON per-role
-    # supaya dashboard bisa tampilkan apa yang dikerjakan CMO/CFO/CTO/COO/CEO.
     out = board.crew.kickoff(inputs=board.build_inputs(q))
     per = {to.agent: to.raw for to in out.tasks_output}
     return json.dumps(per, ensure_ascii=False)
+
+
+def _content_qa(q: str, model: str | None = None) -> str:
+    _apply_model(content_qa, model)
+    return content_qa.run(q, model)
 
 
 def _echo(q: str, model: str | None = None) -> str:  # tanpa LLM — cek queue/dashboard cepat
@@ -48,6 +50,8 @@ def _echo(q: str, model: str | None = None) -> str:  # tanpa LLM — cek queue/d
 
 
 RUNNERS = {
-    "board": _board,  # AI Board 5 C-level (CMO/CFO/CTO/COO -> CEO)
-    "echo": _echo,    # health-check instan
+    "board": _board,            # AI Board 5 C-level (CMO/CFO/CTO/COO -> CEO)
+    "content_qa": _content_qa,  # Content Scripting & QA Gatekeeper (Skor 95)
+    "echo": _echo,              # health-check instan
 }
+

@@ -57,9 +57,60 @@ cd frontend && npm run build    # -> frontend/dist
 | `db.py` | persistensi job ke MariaDB (PyMySQL) |
 | `frontend/` | dashboard Vite + Vue |
 
+## REST API Integrasi (untuk `app.aipreneur`)
+
+API sudah dilengkapi CORS support dan endpoint untuk submit job (async/sync), cek status, dan callback Webhook.
+
+### 1. Submit Job Async (Queue)
+`POST /api/jobs`
+```json
+{
+  "crew": "board",
+  "input": "Haruskah kita meluncurkan fitur subscription baru?",
+  "model": "gemini",
+  "webhook_url": "https://app.aipreneur.co.id/api/webhooks/crew-ai"
+}
+```
+**Response:**
+```json
+{
+  "id": "a1b2c3d4",
+  "crew": "board",
+  "input": "Haruskah kita meluncurkan fitur subscription baru?",
+  "model": "gemini",
+  "webhook_url": "https://app.aipreneur.co.id/api/webhooks/crew-ai",
+  "status": "queued",
+  "result": null,
+  "error": null,
+  "created": "2026-08-10T14:15:00.000000",
+  "finished": null
+}
+```
+
+### 2. Cek Hasil Job & Prompt Input
+`GET /api/jobs/{jid}`
+```json
+{
+  "id": "a1b2c3d4",
+  "crew": "board",
+  "input": "Haruskah kita meluncurkan fitur subscription baru?",
+  "model": "gemini",
+  "status": "done",
+  "result": "Analisis CMO...\nAnalisis CFO...\nSintesis CEO...",
+  "error": null,
+  "created": "2026-08-10T14:15:00.000000",
+  "finished": "2026-08-10T14:15:20.000000"
+}
+```
+
+### 3. Submit Job Sync (Tunggu sampai selesai)
+`POST /api/jobs/sync` atau `POST /api/board/sync`
+Menunggu hingga job selesai (atau timeout) dan mengembalikan hasil beserta input prompt yang disubmit.
+
 ## Catatan
 - Provider Claude (`cc/`) di 9router butuh re-auth OAuth di dashboard-nya; kalau expired, pakai gemini/chatgpt.
 - Integrasi data bisnis nyata (pipeline/finance) ke board = seam di `board_aipreneur.py::build_inputs()` (belum tersambung).
+
 
 ## Deploy ke server (Docker Compose)
 
@@ -75,3 +126,27 @@ Penting soal LLM: 9router harus bisa diakses dari container. `localhost` tidak
 akan kena. Set `NINEROUTER_BASE_URL` ke 9router yang reachable dari server
 (mis. `http://host.docker.internal:20128/v1` bila 9router jalan di host yang sama,
 atau domain/IP). Tanpa ini dashboard tetap tampil tapi job LLM akan error.
+
+## Deploy cepat ke MCP server (mcp.aipreneur.co.id)
+
+Gunakan skrip ini saat di server (yang sudah punya akses Docker):
+
+```bash
+# dari root repo
+API_KEY_9ROUTER=<token_9router> \
+NINEROUTER_BASE_URL=http://host.docker.internal:20128/v1 \
+DB_PASSWORD=<password-db> \
+./deploy-mcp.sh
+```
+
+Jika domain berbeda untuk 9router, ganti `NINEROUTER_BASE_URL`.
+
+Setelah selesai, cek:
+
+```bash
+docker compose ps
+docker compose logs -f app
+curl -I http://127.0.0.1:8000
+```
+
+Kalau perlu reverse proxy ke `https://mcp.aipreneur.co.id`, arahkan ke `127.0.0.1:8000`.

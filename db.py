@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   crew        VARCHAR(64)  NOT NULL,
   input       MEDIUMTEXT   NOT NULL,
   model       VARCHAR(48)  NULL,
+  webhook_url TEXT         NULL,
   status      VARCHAR(16)  NOT NULL,
   result      LONGTEXT     NULL,
   error       TEXT         NULL,
@@ -54,25 +55,38 @@ CREATE TABLE IF NOT EXISTS jobs (
 def init() -> None:
     with _conn() as c, c.cursor() as cur:
         cur.execute(DDL)
-        # tabel lama: tambah kolom model kalau belum ada (MariaDB 10.5+)
+        # tabel lama: tambah kolom model & webhook_url kalau belum ada
         cur.execute("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS model VARCHAR(48) NULL")
+        cur.execute("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS webhook_url TEXT NULL")
 
 
 def _row_to_job(r: dict) -> dict:
-    # Map kolom DB -> shape JSON yang dipakai dashboard.
+    # Map kolom DB -> shape JSON yang dipakai dashboard/API.
     return {
-        "id": r["id"], "crew": r["crew"], "input": r["input"], "model": r.get("model"),
-        "status": r["status"], "result": r["result"], "error": r["error"],
-        "created": r["created_at"].isoformat() if r["created_at"] else None,
-        "finished": r["finished_at"].isoformat() if r["finished_at"] else None,
+        "id": r["id"],
+        "crew": r["crew"],
+        "input": r["input"],
+        "model": r.get("model"),
+        "webhook_url": r.get("webhook_url"),
+        "status": r["status"],
+        "result": r["result"],
+        "error": r["error"],
+        "created": r["created_at"].isoformat() if r.get("created_at") else None,
+        "finished": r["finished_at"].isoformat() if r.get("finished_at") else None,
     }
 
 
-def create_job(jid: str, crew: str, input_text: str, model: str | None = None) -> dict:
+def create_job(
+    jid: str,
+    crew: str,
+    input_text: str,
+    model: str | None = None,
+    webhook_url: str | None = None,
+) -> dict:
     with _conn() as c, c.cursor() as cur:
         cur.execute(
-            "INSERT INTO jobs (id, crew, input, model, status, created_at) VALUES (%s,%s,%s,%s,'queued',%s)",
-            (jid, crew, input_text, model, datetime.now()),
+            "INSERT INTO jobs (id, crew, input, model, webhook_url, status, created_at) VALUES (%s,%s,%s,%s,%s,'queued',%s)",
+            (jid, crew, input_text, model, webhook_url, datetime.now()),
         )
     return get_job(jid)
 
@@ -109,3 +123,4 @@ def list_jobs(limit: int = 50) -> list[dict]:
         cur.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT %s", (limit,))
         rows = cur.fetchall()
     return [_row_to_job(r) for r in rows]
+
