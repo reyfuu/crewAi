@@ -12,8 +12,8 @@ import json
 
 from llm_config import make_llm
 
-import board_aipreneur as board
-import content_qa
+import langgraph_board
+from performance_crew import run_performance
 
 # Nama ramah -> model 9router (prefix openai/ untuk provider OpenAI-compatible).
 MODELS = {
@@ -33,14 +33,46 @@ def _apply_model(mod, model: str | None) -> None:
         agent.llm = llm
 
 
+CREW_INFO = {
+    "aipreneur_board": {
+        "id": "aipreneur_board",
+        "label": "AI Board Aipreneur (5 C-Level)",
+        "description": "Dewan Direksi AI (CMO, CFO, CTO, COO -> CEO) menyintesis keputusan & action items bisnis Aipreneur.",
+    },
+    "content_qa": {
+        "id": "content_qa",
+        "label": "Content Scriptwriter & QA (Skor 95)",
+        "description": "Menulis naskah konten AI Marketing dan melakukan audit QA otomatis dengan Rubrik Skor 95.",
+    },
+    "echo": {
+        "id": "echo",
+        "label": "Health Check (Echo)",
+        "description": "Pengujian cepat tanpa LLM untuk cek status antrean.",
+    },
+    "web_performance": {
+        "id": "web_performance",
+        "label": "Web Performance Board",
+        "description": "Frontend, backend, database, infrastructure, dan QA dengan Performance Lead.",
+    },
+}
+
+
 def _board(q: str, model: str | None = None) -> str:
-    _apply_model(board, model)
-    out = board.crew.kickoff(inputs=board.build_inputs(q))
-    per = {to.agent: to.raw for to in out.tasks_output}
-    return json.dumps(per, ensure_ascii=False)
+    context = ""
+    question = q
+    try:
+        payload = json.loads(q)
+        if isinstance(payload, dict):
+            question = payload.get("question") or payload.get("pertanyaan") or q
+            context = json.dumps(payload.get("organization") or payload.get("context") or {}, ensure_ascii=False)
+    except json.JSONDecodeError:
+        pass
+    return json.dumps(langgraph_board.run(str(question), model=model, context=context), ensure_ascii=False)
 
 
 def _content_qa(q: str, model: str | None = None) -> str:
+    import content_qa
+
     _apply_model(content_qa, model)
     return content_qa.run(q, model)
 
@@ -49,9 +81,19 @@ def _echo(q: str, model: str | None = None) -> str:  # tanpa LLM — cek queue/d
     return f"echo: {q}"
 
 
-RUNNERS = {
-    "board": _board,            # AI Board 5 C-level (CMO/CFO/CTO/COO -> CEO)
-    "content_qa": _content_qa,  # Content Scripting & QA Gatekeeper (Skor 95)
-    "echo": _echo,              # health-check instan
-}
+def _performance(q: str, model: str | None = None) -> str:
+    try:
+        payload = json.loads(q)
+        question, context = payload.get("question", q), payload.get("context", {})
+    except json.JSONDecodeError:
+        question, context = q, {}
+    return json.dumps({"agents": run_performance(str(question), context, model)}, ensure_ascii=False)
 
+
+RUNNERS = {
+    "aipreneur_board": _board,  # AI Board 5 C-level Aipreneur (CMO/CFO/CTO/COO -> CEO)
+    "board": _board,           # Alias backward-compatibility
+    "content_qa": _content_qa, # Content Scripting & QA Gatekeeper (Skor 95)
+    "echo": _echo,             # health-check instan
+    "web_performance": _performance,
+}
