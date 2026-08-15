@@ -17,8 +17,8 @@ from performance_crew import run_performance
 
 # Nama ramah -> model 9router (prefix openai/ untuk provider OpenAI-compatible).
 MODELS = {
-    "gemini": "openai/ag/gemini-3.6-flash-high",   # ✅ konek
-    "chatgpt": "openai/cx/gpt-5.6-sol",            # ✅ konek
+    "gemini": "ag/gemini-3.7-flash-high",   # ✅ konek (Antigravity)
+    "chatgpt": "cx/gpt-5.6-terra",          # ✅ konek (Codex)
     # "claude": "openai/cc/claude-opus-5",  # dihapus: provider cc/ belum ke-auth (401).
     #   Re-auth Claude di http://localhost:20128/dashboard lalu buka komentar ini.
 }
@@ -67,7 +67,7 @@ def _board(q: str, model: str | None = None) -> str:
             context = json.dumps(payload.get("organization") or payload.get("context") or {}, ensure_ascii=False)
     except json.JSONDecodeError:
         pass
-    return json.dumps(langgraph_board.run(str(question), model=model, context=context), ensure_ascii=False)
+    return json.dumps(langgraph_board.run(str(question), model=MODELS.get(model, model), context=context), ensure_ascii=False)
 
 
 def _content_qa(q: str, model: str | None = None) -> str:
@@ -87,7 +87,7 @@ def _performance(q: str, model: str | None = None) -> str:
         question, context = payload.get("question", q), payload.get("context", {})
     except json.JSONDecodeError:
         question, context = q, {}
-    return json.dumps({"agents": run_performance(str(question), context, model)}, ensure_ascii=False)
+    return json.dumps({"agents": run_performance(str(question), context, MODELS.get(model, model))}, ensure_ascii=False)
 
 
 RUNNERS = {

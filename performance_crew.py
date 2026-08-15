@@ -16,7 +16,8 @@ ROLES = {
 
 def _ask(role: str, question: str, context: str, model: str | None) -> str:
     client = OpenAI(base_url=BASE_URL, api_key=os.environ["API_KEY_9ROUTER"])
-    response = client.chat.completions.create(model=model or os.getenv("CONTENT_MODEL", DEFAULT_MODEL), messages=[
+    model = (model or os.getenv("CONTENT_MODEL", DEFAULT_MODEL)).removeprefix("openai/")  # raw SDK: bare
+    response = client.chat.completions.create(model=model, messages=[
         {"role": "system", "content": f"You are the {role} specialist for Aipreneur. Read-only analysis only."},
         {"role": "user", "content": f"Question: {question}\nContext: {context}\nGive evidence, impact, priority, and a safe next action."},
     ], temperature=0.1, max_tokens=900)
